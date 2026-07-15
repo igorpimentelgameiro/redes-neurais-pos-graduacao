@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # redes-neurais-pos-graduacao
 Pós Graduação em Engenharia de Software aplicada com IA
 =======
@@ -41,4 +40,3 @@ npm start
 - TensorFlow.js-based recommendation engine
 - User similarity analysis
 - Product recommendation based on purchase history
->>>>>>> 95f86b9 (aporfunda conhecimentos sobre redes neurais)
