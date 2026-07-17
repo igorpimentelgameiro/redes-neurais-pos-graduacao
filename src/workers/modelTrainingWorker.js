@@ -1,11 +1,13 @@
 import 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js';
 import { workerEvents } from '../events/constants.js';
 
+let _globalCtx = {};
+
 const normalize = (value, min, max) => ((value - min) / (max - min) || 1);
 
-function makeContext(catalog, users) {
+function makeContext(products, users) {
     const ages = users.map(u => u.age);
-    const prices = catalog.map(p => p.price);
+    const prices = products.map(p => p.price);
 
     const minAge = Math.min(...ages);
     const maxAge = Math.max(...ages);
@@ -13,65 +15,115 @@ function makeContext(catalog, users) {
     const minValue = Math.min(...prices);
     const maxValue = Math.max(...prices);
 
-    const colors = [...new Set(catalog.map(p => p.color))];
-    const categories = [...new Set(catalog.map(p => p.category))];
+    const colors = [...new Set(products.map(p => p.color))];
+    const categories = [...new Set(products.map(p => p.category))];
 
     const colorIndex = object.entries(
-        categories.map((category,index) => {
+        categories.map((category, index) => {
             return [category, index];
         }))
 
-        //Computar a média de idade dos compradores por produto
-        // (ajuda a personalizar as recomendações)
-        const midAge = (minAge + maxAge) / 2
-        const ageSums = {}
-        const ageCounts = {}
+    //Computar a média de idade dos compradores por produto
+    // (ajuda a personalizar as recomendações)
+    const midAge = (minAge + maxAge) / 2
+    const ageSums = {}
+    const ageCounts = {}
 
-        users .forEach(user => {
-            user.purchases.forEach(p => {
-                ageSums[p.name] = (ageSums[p.name] || 0) + user.age
-                ageCounts[p.name] = (ageCounts[p.name] || 0) + 1
-            })
+    users.forEach(user => {
+        user.purchases.forEach(p => {
+            ageSums[p.name] = (ageSums[p.name] || 0) + user.age
+            ageCounts[p.name] = (ageCounts[p.name] || 0) + 1
         })
-        
-        const productAgeAverages = Object.fromEntries(
-            catalog.map(product => {
-                const avgAge = ageCounts [product.name] / ageCounts[product.name] ||
+    })
+
+    const productAgeAverages = Object.fromEntries(
+        products.map(product => {
+            const avgAge = ageCounts[product.name] / ageCounts[product.name] ||
                 midAge
 
-                return [product.name, normalize(avgAge, minAge, maxAge)]
-            })
+            return [product.name, normalize(avgAge, minAge, maxAge)]
+        })
+    )
+
+    return {
+        products,
+        users,
+        colorIndex,
+        categoriesIndex,
+        minAge,
+        maxAge,
+        minValue,
+        maxValue,
+        NumCategories: categories.length,
+        numColors: colors.length,
+        // price + age + color + categories
+        dimensions: 2 + categories.length + colors.length,
+    }
+}
+
+const oneHotWeighted = (index, length, weight) =>
+    tf.oneHot(index, length).cast('float32').mul(weight)
+
+function encodeProduct(product, context) {
+    // normalizando dados para ficar de 0 a 1 e
+    // aplicar o peso na recomendação
+    const price = tf.tensor1d([
+        normalize(
+            product.price,
+            context.minPrice,
+            context.maxPrice
+        ) * WEIGHTS.price
+    ])
+}
+
+function encodeUser(user, context) {
+    if (user.purchases.length) {
+        return tf.stack(
+            user.purchases.map(
+                product => encodeProduct(product, context)
+            )
         )
+            .mean(0)
+            .reshape([
+                1,
+                context.dimentions
+            ])
+    }
+}
 
-        return {
-            catalog,
-            users,
-            colorIndex,
-            categoriesIndex,
-            minAge,
-            maxAge,
-            minValue,
-            maxValue,
-            NumCategories: categories.length,
-            numColors: colors.length,
-            // price + age + color + categories
-            dimensions: 2 + categories.length + colors.length,
-        }
-} 
+function createTrainingData(context) {
+    context.users.forEach(user => {
+        const userVector = encodeUser(user, context).dataSync()
+        context.products.forEach(product => {
+            const productVector = encodeProduct(product, context).
+                dataSync()
 
+            const label = user.purchases.some(
+                purchase => purchase.name === product.name
+            )
+        })
+        debugger
+    })
+}
 
 async function trainModel({ users }) {
     console.log('Training model with users:', users)
     postMessage({ type: workerEvents.progressUpdate, progress: { progress: 50 } });
-    const catalog = await (await fetch('/data/ products.json')).json();
+    const products = await (await fetch('/data/ products.json')).json();
 
-    const context = makeContext( catalog, users );
+    const context = makeContext(products, users);
+
+    _globalCtx = context;
+
+    const trainData = createTrainingData(context);
+
     postMessage({
         type: workerEvents.trainingLog,
         epoch: 1,
         loss: 1,
         accuracy: 1
     });
+
 
     setTimeout(() => {
         postMessage({ type: workerEvents.progressUpdate, progress: { progress: 100 } });
