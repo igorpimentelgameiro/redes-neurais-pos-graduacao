@@ -4,6 +4,12 @@ import { workerEvents } from '../events/constants.js';
 let _globalCtx = {};
 
 const normalize = (value, min, max) => ((value - min) / (max - min) || 1);
+const WEIGHTS = {
+    price: 1,
+    age: 1,
+    category: 1,
+    color: 1,
+};
 
 function makeContext(products, users) {
     const ages = users.map(u => u.age);
@@ -18,10 +24,12 @@ function makeContext(products, users) {
     const colors = [...new Set(products.map(p => p.color))];
     const categories = [...new Set(products.map(p => p.category))];
 
-    const colorIndex = object.entries(
-        categories.map((category, index) => {
-            return [category, index];
-        }))
+    const colorIndex = Object.fromEntries(
+        colors.map((color, index) => [color, index])
+    );
+    const categoryIndex = Object.fromEntries(
+        categories.map((category, index) => [category, index])
+    );
 
     //Computar a média de idade dos compradores por produto
     // (ajuda a personalizar as recomendações)
@@ -49,11 +57,11 @@ function makeContext(products, users) {
         products,
         users,
         colorIndex,
-        categoriesIndex,
+        categoryIndex,
         minAge,
         maxAge,
-        minValue,
-        maxValue,
+        minPrice: minValue,
+        maxPrice: maxValue,
         NumCategories: categories.length,
         numColors: colors.length,
         // price + age + color + categories
@@ -86,12 +94,14 @@ function encodeUser(user, context) {
             .mean(0)
             .reshape([
                 1,
-                context.dimentions
+                context.dimensions
             ])
     }
 }
 
 function createTrainingData(context) {
+    const inputs = []
+    const labels = []
     context.users.forEach(user => {
         const userVector = encodeUser(user, context).dataSync()
         context.products.forEach(product => {
@@ -99,17 +109,22 @@ function createTrainingData(context) {
                 dataSync()
 
             const label = user.purchases.some(
-                purchase => purchase.name === product.name
+                purchase => purchase.name === product.name ?
+                1 :
+                0
             )
+            // combinar os vetores do usuário e do produto em um único vetor de entrada
+            inputs.push([...userVector, ...productVector])
+            labels.push(label)
         })
-        debugger
     })
+    debugger
 }
 
 async function trainModel({ users }) {
     console.log('Training model with users:', users)
     postMessage({ type: workerEvents.progressUpdate, progress: { progress: 50 } });
-    const products = await (await fetch('/data/ products.json')).json();
+    const products = await (await fetch('/data/products.json')).json();
 
     const context = makeContext(products, users);
 
