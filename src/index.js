@@ -28,10 +28,6 @@ const w = WorkerController.init({
     events: Events
 });
 
-const users = await userService.getDefaultUsers();
-w.triggerTrain(users);
-
-
 ModelController.init({
     modelView,
     userService,
@@ -42,6 +38,9 @@ TFVisorController.init({
     tfVisorView,
     events: Events,
 });
+
+const users = await userService.getDefaultUsers();
+w.triggerTrain(users);
 
 ProductController.init({
     productView,

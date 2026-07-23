@@ -5,11 +5,12 @@ export const events = {
     purchaseRemoved: 'purchase:remove',
     modelTrain: 'training:train',
     trainingComplete: 'training:complete',
-
     modelProgressUpdate: 'model:progress-update',
     recommendationsReady: 'recommendations:ready',
     recommend: 'recommend',
-}
+    tfvisData: 'tfvis:data',
+    tfvisLogs: 'tfvis:logs',
+};
 
 export const workerEvents = {
     trainingComplete: 'training:complete',
@@ -17,6 +18,6 @@ export const workerEvents = {
     recommend: 'recommend',
     trainingLog: 'training:log',
     progressUpdate: 'progress:update',
-    tfVisData: 'tfvis:data',
-    tfVisLogs: 'tfvis:logs',
-}
+    tfvisData: 'tfvis:data',
+    tfvisLogs: 'tfvis:logs',
+};
