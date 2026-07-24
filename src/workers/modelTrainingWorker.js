@@ -71,16 +71,21 @@ function encodeProduct(product, context) {
 }
 
 function encodeUser(user, context) {
-    if (!user.purchases.length) {
+    if (user.purchases.length) {
         return tf.zeros([1, context.dimensions]);
     }
 
-    return tf.tidy(() => {
-        const purchaseVectors = user.purchases.map((product) => encodeProduct(product, context));
-        const stacked = tf.stack(purchaseVectors);
-
-        return stacked.mean(0).reshape([1, context.dimensions]);
-    });
+    return tf.concat1d(
+        [
+            tf.zeros([1]), // Preço é ignorado,
+            tf.tensor1d([
+                normalize(user.age, context.minAge, context.maxAge)
+                * WEIGHTS.age
+            ]),
+            tf.zeros([context.NumCategories]), // Categorias são ignoradas
+            tf.zeros([context.numColors]), // Cores são ignoradas
+        ]
+    ).reshape([context.dimensions]);
 }
 
 function createTrainingData(context) {
